@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HueFlip · Palette generator</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f8f7f2; color: #191919; font: 16px Arial, sans-serif }
+    main { width: min(90%, 1120px); margin: clamp(32px, 9vh, 100px) auto 24px }
+    header, footer, nav, h1, button { display: flex; align-items: center }
+    header, footer { justify-content: space-between; gap: 20px }
+    h1 { margin: 0; gap: 12px; font-size: 36px; letter-spacing: -2px }
+    h1 svg { width: 42px; height: 42px; fill: #5843ec }
+    p { margin: 12px 0 0; color: #585858; line-height: 1.45 }
+    nav { gap: 8px }
+    button {
+      justify-content: center; gap: 9px; padding: 0 17px; height: 46px;
+      font: bold 15px Arial, sans-serif; color: inherit; cursor: pointer;
+      border-radius: 12px; border: 1px solid #d6d5cf; background: transparent;
+    }
+    button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px }
+    button:disabled { opacity: .38; cursor: default }
+    button:enabled:hover { background: #0001 }
+    button:enabled:active { transform: translateY(1px) }
+    button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
+    #generate { background: #191919; color: white; border-color: transparent }
+    #generate:enabled:hover { background: #393939 }
+    #generate:focus-visible { outline-color: #5843ec }
+    #palette {
+      margin: 32px 0 20px; display: flex; height: clamp(320px, 53vh, 580px);
+      border-radius: 24px; overflow: hidden;
+    }
+    .swatch { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 24px 0 }
+    .swatch button { border: 0; padding: 0 10px }
+    .swatch button:hover, .swatch [aria-pressed=true] { background: #ffffff45 }
+    .lock { width: 44px; height: 44px; border-radius: 50% }
+    .hex { font: bold clamp(15px, 2vw, 24px) ui-monospace, monospace; letter-spacing: -.04em }
+    footer { color: #60605e; font-size: 14px }
+    kbd { display: inline-block; padding: 3px 8px; border: 1px solid #cccac4; border-bottom-width: 3px; border-radius: 6px; background: white }
+    #status { font-weight: bold; color: #4936c2 }
+    @media (max-width: 780px) {
+      main { margin-top: 24px }
+      header { flex-direction: column; align-items: stretch }
+      #generate { flex: 1 }
+      #palette { flex-direction: column; height: max(330px, 54svh); margin: 20px 0 14px }
+      .swatch { flex-direction: row-reverse; padding: 0 14px }
+      .hex { font-size: 20px }
+      .hint { display: none }
+      footer { min-height: 20px }
+      button { padding: 0 12px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>
+          <svg viewBox="0 0 40 40" aria-hidden="true">
+            <path d="M14 0h12v10L33 3l7 8-9 9 9 9-7 8-7-7v10H14V30l-7 7-7-8 9-9-9-9 7-8 7 7z"/>
+            <circle cx="20" cy="20" r="6" fill="#f8f7f2"/>
+          </svg>
+          HueFlip
+        </h1>
+        <p>Lock colors you like. Tap a hex code to copy it.</p>
+      </div>
+      <nav aria-label="Palette controls">
+        <button id="undo" disabled aria-label="Undo last shuffle" title="Undo last shuffle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-4"/></svg>
+        </button>
+        <button id="copy">Copy all</button>
+        <button id="generate">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>
+          Shuffle
+        </button>
+      </nav>
+    </header>
+    <section id="palette" aria-label="Color palette"></section>
+    <footer>
+      <span class="hint">Press <kbd>Space</kbd> to shuffle</span>
+      <span id="status" role="status"></span>
+      <span>By Aman</span>
+    </footer>
+  </main>
+  <template id="tile">
+    <div class="swatch">
+      <button class="lock" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="12" rx="3"/>
+          <path class="shackle" d="M7 10V7a5 5 0 0 1 10 0M12 15v2"/>
+        </svg>
+      </button>
+      <button class="hex"></button>
+    </div>
+  </template>
+  <script>
+    let colors = ['#262254', '#6755E8', '#B8ACFF', '#FFD077', '#FF7054'];
+    const locked = colors.map(() => false);
+    const undoStack = [];
+    const undo = document.querySelector('#undo');
+    const shuffle = document.querySelector('#generate');
+    const message = document.querySelector('#status');
+    let hideMessage;
+
+    function announce(text) {
+      clearTimeout(hideMessage);
+      message.textContent = text;
+      hideMessage = setTimeout(() => message.textContent = '', 2200);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        announce(text.length === 7 ? 'Copied ' + text : 'Palette copied');
+      } catch {
+        window.prompt('Copy this text', text);
+      }
+    }
+
+    // Pick the foreground with the higher contrast against this color.
+    function ink(hex) {
+      const [r, g, b] = hex.slice(1).match(/../g).map(pair => {
+        const x = parseInt(pair, 16) / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? 'black' : 'white';
+    }
+
+    function toHex(hue, saturation, lightness) {
+      const amplitude = saturation * Math.min(lightness, 1 - lightness);
+      function channel(offset) {
+        const k = (offset + hue / 30) % 12;
+        const value = lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(value * 255).toString(16).padStart(2, '0');
+      }
+      return ('#' + channel(0) + channel(8) + channel(4)).toUpperCase();
+    }
+
+    function generate() {
+      if (locked.every(Boolean)) return;
+      undoStack.push(colors);
+      if (undoStack.length > 50) undoStack.shift();
+      const hue = Math.random() * 360;
+      const spread = 15 + Math.random() * 35;
+      const offsets = [0, spread, spread * 2, 185, 155];
+      const lightness = [0.21, 0.52, 0.81, 0.74, 0.55];
+      colors = colors.map((hex, i) => locked[i] ? hex :
+        toHex(hue + offsets[i], 0.62 + Math.random() * 0.3, lightness[i]));
+      render();
+    }
+
+    const tiles = colors.map((_, i) => {
+      const tile = document.querySelector('#tile').content.firstElementChild.cloneNode(true);
+      tile.querySelector('.hex').onclick = () => copyText(colors[i]);
+      tile.querySelector('.lock').onclick = () => {
+        locked[i] = !locked[i];
+        render();
+        if (shuffle.disabled) announce('Unlock a color to shuffle');
+      };
+      document.querySelector('#palette').append(tile);
+      return tile;
+    });
+
+    function render() {
+      tiles.forEach((tile, i) => {
+        const hex = colors[i];
+        tile.style.backgroundColor = hex;
+        tile.style.color = ink(hex);
+        const label = tile.querySelector('.hex');
+        label.textContent = hex;
+        label.setAttribute('aria-label', 'Copy ' + hex);
+        const lock = tile.querySelector('.lock');
+        lock.setAttribute('aria-pressed', locked[i]);
+        lock.setAttribute('aria-label', 'Lock color ' + (i + 1));
+        lock.title = locked[i] ? 'Unlock color' : 'Lock color';
+        tile.querySelector('.shackle').setAttribute('d',
+          'M7 10V7a5 5 0 0 1 10 0' + (locked[i] ? 'v3' : '') + 'M12 15v2');
+      });
+      shuffle.disabled = locked.every(Boolean);
+      undo.disabled = !undoStack.length;
+    }
+
+    shuffle.onclick = generate;
+    undo.onclick = () => {
+      colors = undoStack.pop();
+      render();
+    };
+    document.querySelector('#copy').onclick = () => copyText(colors.join(', '));
+    document.addEventListener('keydown', event => {
+      if (event.code === 'Space' && event.target === document.body) {
+        event.preventDefault();
+        if (!event.repeat) generate();
+      }
+    });
+    render();
+  </script>
+</body>
+</html>

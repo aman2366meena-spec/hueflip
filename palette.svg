@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 150" width="900" height="150" role="img" aria-label="HueFlip starting palette">
+  <clipPath id="edges"><rect width="900" height="150" rx="18"/></clipPath>
+  <g clip-path="url(#edges)">
+    <path fill="#262254" d="M0 0h180v150H0z"/>
+    <path fill="#6755E8" d="M180 0h180v150H180z"/>
+    <path fill="#B8ACFF" d="M360 0h180v150H360z"/>
+    <path fill="#FFD077" d="M540 0h180v150H540z"/>
+    <path fill="#FF7054" d="M720 0h180v150H720z"/>
+  </g>
+  <g text-anchor="middle" font-family="monospace" font-size="20" font-weight="bold">
+    <text x="90" y="117" fill="white">#262254</text>
+    <text x="270" y="117" fill="white">#6755E8</text>
+    <text x="450" y="117">#B8ACFF</text>
+    <text x="630" y="117">#FFD077</text>
+    <text x="810" y="117">#FF7054</text>
+  </g>
+</svg>
